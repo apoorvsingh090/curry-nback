@@ -10,12 +10,36 @@ const atkinson = Atkinson_Hyperlegible({
   variable: "--font-atkinson",
 });
 
+const description =
+  "A gentle N-back memory game designed for adults 65+. Caregiver dashboard included.";
+
 export const metadata: Metadata = {
   title: "Curry Kitchen — Memory Training for Seniors",
-  description:
-    "A gentle N-back memory game designed for adults 65+. Caregiver dashboard included.",
+  description,
+  keywords: [
+    "n-back",
+    "memory training",
+    "brain training",
+    "seniors",
+    "caregiver dashboard",
+    "cognitive health",
+    "accessibility",
+  ],
   applicationName: "Curry Kitchen",
   metadataBase: new URL("https://curry-nback.vercel.app"),
+  openGraph: {
+    title: "Curry Kitchen — Memory Training for Seniors",
+    description,
+    url: "https://curry-nback.vercel.app",
+    siteName: "Curry Kitchen",
+    type: "website",
+    locale: "en",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Curry Kitchen — Memory Training for Seniors",
+    description,
+  },
   appleWebApp: {
     capable: true,
     title: "Curry Kitchen",
@@ -40,6 +64,29 @@ export default function RootLayout({
     <html lang="en" className={atkinson.variable}>
       <body className="bg-cream text-ink antialiased">
         <AppleStartupImages />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              "@context": "https://schema.org",
+              "@type": "WebApplication",
+              name: "Curry Kitchen",
+              url: "https://curry-nback.vercel.app",
+              description,
+              applicationCategory: "HealthApplication",
+              operatingSystem: "Any (web browser)",
+              offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+              audience: { "@type": "Audience", audienceType: "Adults 65+" },
+              accessibilityFeature: [
+                "largeText",
+                "highContrast",
+                "controlsWithSound",
+                "alternativeContent",
+              ],
+              inLanguage: "en",
+            }),
+          }}
+        />
         {children}
       </body>
     </html>
