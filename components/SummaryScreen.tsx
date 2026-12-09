@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { BigLinkButton } from "@/components/BigButton";
 import SpeakerToggle from "@/components/SpeakerToggle";
-import { getSession } from "@/lib/db";
+import { getSession, storageAvailable } from "@/lib/db";
 import { DIFFICULTIES } from "@/lib/difficulty";import { useLastSession } from "@/lib/store";
 import { formatDuration } from "@/lib/utils";
 import type { Session } from "@/lib/types";
@@ -22,24 +22,40 @@ function SummaryScreen() {
 
   const [session, setSession] = useState<Session | null>(lastSession);
   const [missing, setMissing] = useState(false);
+  const [storageDown, setStorageDown] = useState(false);
   const newlyUnlocked = useLastSession((s) => s.newlyUnlocked);
 
   useEffect(() => {
     if (session) return;
+    let cancelled = false;
+    // QA #9: distinguish "storage blocked" (calm explanation) from a
+    // genuinely unknown session id.
+    const noteStorage = () => {
+      void storageAvailable().then((ok) => {
+        if (!cancelled && !ok) setStorageDown(true);
+      });
+    };
     if (!id) {
       // /summary without a session id must not dead-end on "Loading…" (QA B-2).
+      noteStorage();
       setMissing(true);
-      return;
+      return () => {
+        cancelled = true;
+      };
     }
-    let cancelled = false;
     void getSession(id)
       .then((found) => {
         if (cancelled) return;
         if (found) setSession(found);
-        else setMissing(true);
+        else {
+          noteStorage();
+          setMissing(true);
+        }
       })
       .catch(() => {
-        if (!cancelled) setMissing(true);
+        if (cancelled) return;
+        noteStorage();
+        setMissing(true);
       });
     return () => {
       cancelled = true;
@@ -50,7 +66,9 @@ function SummaryScreen() {
     return (
       <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-6 px-5">
         <p className="text-center text-[1.25rem] text-ink-soft">
-          We could not find that session on this device.
+          {storageDown
+            ? "This session couldn’t be saved on this device, so it isn’t here now. You can still play a new round — just keep in mind the score won’t be kept."
+            : "We could not find that session on this device."}
         </p>
         <BigLinkButton href="/" className="max-w-md">
           Back to the kitchen

@@ -20,7 +20,7 @@ import {
 } from "@/lib/scoring";
 import { ADAPTIVE_WINDOW, applyAdaptiveStep } from "@/lib/adaptive";
 import { isHigherMode, isModeUnlocked } from "@/lib/progression";
-import { saveSession } from "@/lib/db";
+import { saveSession, storageAvailable } from "@/lib/db";
 import { playSfx, speak } from "@/lib/audio";
 import { useLastSession, useSettings } from "@/lib/store";
 import { uuid } from "@/lib/utils";
@@ -34,6 +34,12 @@ import type {
 } from "@/lib/types";
 
 type Phase = "starting" | "showing" | "gap" | "finished";
+
+/** Entrance animation length (.card-pop in globals.css). The reaction
+ *  clock must start when the card is actually readable, not when the
+ *  trial state flips (QA #11) — under reduced-motion the CSS animation
+ *  collapses to ~0ms, so the offset is 0 there. */
+const CARD_POP_MS = 160;
 
 interface Feedback {
   id: number;
@@ -58,6 +64,19 @@ export default function GameScreen() {
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [paused, setPaused] = useState(false);
   const [confirmQuit, setConfirmQuit] = useState(false);
+  const [storageDown, setStorageDown] = useState(false);
+
+  // Show a calm banner up front if this browser cannot save sessions
+  // (QA #9), instead of letting the player finish a round that vanishes.
+  useEffect(() => {
+    let cancelled = false;
+    void storageAvailable().then((ok) => {
+      if (!cancelled && !ok) setStorageDown(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Tap-to-continue after the tab was hidden (QA B-3) and the quit dialog
   // (QA B-7) both freeze the loop behind an overlay.
@@ -239,7 +258,13 @@ export default function GameScreen() {
       const item = seq[index];
       setCard(ingredientById(item.cardId) ?? null);
       setPhaseBoth("showing");
-      shownAtRef.current = performance.now();
+      // Reaction clock starts when the entrance animation finishes
+      // (QA #11); stored RTs feed the caregiver/clinic PDF report.
+      const motionReduced = window.matchMedia(
+        "(prefers-reduced-motion: reduce)"
+      ).matches;
+      shownAtRef.current =
+        performance.now() + (motionReduced ? 0 : CARD_POP_MS);
 
       const duration = durationRef.current;
       timers.push(
@@ -455,6 +480,15 @@ export default function GameScreen() {
           />
         </div>
       </header>
+
+      {storageDown && (
+        <p
+          role="status"
+          className="shrink-0 border-b-2 border-line bg-brand-soft px-5 py-3 text-center text-[1rem] leading-snug text-ink"
+        >
+          Progress can’t be saved on this device, but you can still play.
+        </p>
+      )}
 
       <main ref={mainRef} className="relative flex flex-1 flex-col items-center justify-center px-5 pb-4">
         <p className="sr-only" aria-live="polite">

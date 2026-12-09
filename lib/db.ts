@@ -24,6 +24,28 @@ function getDb(): Promise<IDBPDatabase> {
   return dbPromise;
 }
 
+let storageProbe: Promise<boolean> | null = null;
+
+/**
+ * Feature-test IndexedDB once (QA #9): browsers that block it (iOS private
+ * mode quirks, hardened profiles) must surface a calm banner instead of
+ * silently losing a finished round. Cached — checked once per load.
+ */
+export function storageAvailable(): Promise<boolean> {
+  if (!storageProbe) {
+    storageProbe = (async () => {
+      try {
+        const db = await getDb();
+        await db.count(SESSION_STORE);
+        return true;
+      } catch {
+        return false;
+      }
+    })();
+  }
+  return storageProbe;
+}
+
 export async function saveSession(session: Session): Promise<void> {
   const db = await getDb();
   await db.put(SESSION_STORE, session);
